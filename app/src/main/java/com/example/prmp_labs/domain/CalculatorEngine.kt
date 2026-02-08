@@ -40,10 +40,14 @@ class CalculatorEngine {
 
     fun toggleSign(display: String): String {
         isNewInput = false
-        return if (display.startsWith("-")) {
-            display.removePrefix("-")
+        return if (display != "0"){
+             if (display.startsWith("-")) {
+                display.removePrefix("-")
+            } else {
+                "-$display"
+            }
         } else {
-            "-$display"
+            display
         }
     }
 
