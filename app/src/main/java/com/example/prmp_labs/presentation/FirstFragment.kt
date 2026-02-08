@@ -1,7 +1,13 @@
 package com.example.prmp_labs.presentation
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Build.*
 import android.os.Bundle
@@ -29,6 +35,9 @@ class FirstFragment : Fragment() {
     // This property is only valid between onCreateView and
     // onDestroyView.
     private val binding get() = _binding!!
+    private lateinit var sensorManager: SensorManager
+    private var accelerometer: Sensor? = null
+    private var shakeThreshold = 12.0f
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
@@ -44,12 +53,25 @@ class FirstFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         val viewModel: CalculatorViewModel by viewModels()
 
+        sensorManager = requireContext().getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewModel.state.collect { state ->
                 binding.calculatorDisplay.text = state.display
                 state.error?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
             }
         }
+
+        binding.calculatorDisplay.setOnLongClickListener {
+            val textToCopy = binding.calculatorDisplay.text.toString()
+            if (textToCopy != "Error" && textToCopy != "0") {
+                vibrate(100)
+                copyToClipboard(textToCopy)
+            }
+            true
+        }
+
         binding.button0.setOnClickListener { viewModel.onNumberClick("0") }
         binding.button1.setOnClickListener { viewModel.onNumberClick("1") }
         binding.button2.setOnClickListener { viewModel.onNumberClick("2") }
@@ -71,9 +93,9 @@ class FirstFragment : Fragment() {
         binding.buttonComma.setOnClickListener { viewModel.onComma() }
         binding.buttonPlusMinus.setOnClickListener {
             viewLifecycleOwner.lifecycleScope.launch {
-                vibrate()
+                vibrate(50)
                 delay(100)
-                vibrate()
+                vibrate(50)
             }
             viewModel.onToggleSign()
         }
@@ -84,14 +106,52 @@ class FirstFragment : Fragment() {
         _binding = null
     }
 
-    private fun vibrate() {
+    private fun vibrate(ms: Long) {
         val vibrator = requireContext().getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        val ms: Long = 50
         if (VERSION.SDK_INT >= VERSION_CODES.O) {
             vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
         } else {
             @Suppress("DEPRECATION")
             vibrator.vibrate(ms)
         }
+    }
+
+    private fun copyToClipboard(text: String) {
+        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = ClipData.newPlainText("Calculator Result", text)
+        clipboard.setPrimaryClip(clip)
+
+        Toast.makeText(requireContext(), "Скопировано: $text", Toast.LENGTH_SHORT).show()
+    }
+
+    private val sensorListener = object : SensorEventListener {
+        val viewModel: CalculatorViewModel by viewModels()
+        override fun onSensorChanged(event: SensorEvent) {
+            val x = event.values[0]
+            val y = event.values[1]
+            val z = event.values[2]
+
+            val acceleration = Math.sqrt((x * x + y * y + z * z).toDouble()).toFloat() - SensorManager.GRAVITY_EARTH
+
+            if (acceleration > shakeThreshold) {
+                vibrate(100)
+                viewModel.onClear()
+                Toast.makeText(requireContext(), "Очищено встряхиванием", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    override fun onResume() {
+        super.onResume()
+        accelerometer?.let {
+            sensorManager.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sensorManager.unregisterListener(sensorListener)
     }
 }
