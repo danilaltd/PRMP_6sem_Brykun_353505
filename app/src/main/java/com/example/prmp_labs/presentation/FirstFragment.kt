@@ -1,16 +1,22 @@
 package com.example.prmp_labs.presentation
 
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import android.os.Build.*
 import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
 import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.annotation.RequiresPermission
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.fragment.findNavController
-import com.example.prmp_labs.R
 import com.example.prmp_labs.databinding.FragmentFirstBinding
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -44,7 +50,6 @@ class FirstFragment : Fragment() {
                 state.error?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
             }
         }
-
         binding.button0.setOnClickListener { viewModel.onNumberClick("0") }
         binding.button1.setOnClickListener { viewModel.onNumberClick("1") }
         binding.button2.setOnClickListener { viewModel.onNumberClick("2") }
@@ -64,11 +69,29 @@ class FirstFragment : Fragment() {
         binding.buttonEq.setOnClickListener { viewModel.onEquals() }
         binding.buttonPercent.setOnClickListener { viewModel.onPercent() }
         binding.buttonComma.setOnClickListener { viewModel.onComma() }
-        binding.buttonPlusMinus.setOnClickListener { viewModel.onToggleSign() }
+        binding.buttonPlusMinus.setOnClickListener {
+            viewLifecycleOwner.lifecycleScope.launch {
+                vibrate()
+                delay(100)
+                vibrate()
+            }
+            viewModel.onToggleSign()
+        }
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private fun vibrate() {
+        val vibrator = requireContext().getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        val ms: Long = 50
+        if (VERSION.SDK_INT >= VERSION_CODES.O) {
+            vibrator.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(ms)
+        }
     }
 }
