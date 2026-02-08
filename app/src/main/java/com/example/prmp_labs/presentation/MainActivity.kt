@@ -1,4 +1,4 @@
-package com.example.prmp_labs
+package com.example.prmp_labs.presentation
 
 import android.os.Bundle
 import com.google.android.material.snackbar.Snackbar
@@ -9,6 +9,7 @@ import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
 import android.view.Menu
 import android.view.MenuItem
+import com.example.prmp_labs.R
 import com.example.prmp_labs.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
