@@ -1,6 +1,6 @@
 package com.example.prmp_labs.presentation
 
-import HistoryRepository
+import DBRepository
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.example.prmp_labs.domain.CalculatorEngine
@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class CalculatorViewModel(application: Application) : AndroidViewModel(application) {
     private val engine = CalculatorEngine()
 
-    private val repository = HistoryRepository(application)
+    private val repository = DBRepository(application)
     private val _state = MutableStateFlow(CalculatorState())
     val state = _state.asStateFlow()
 

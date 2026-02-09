@@ -1,6 +1,4 @@
 import android.content.Context
-import android.widget.Toast
-import androidx.core.content.ContentProviderCompat.requireContext
 import com.example.prmp_labs.domain.HistoryItem
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.GenericTypeIndicator
@@ -9,16 +7,14 @@ import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 
-class HistoryRepository(context: Context) {
+class DBRepository(context: Context) {
     private val prefs = context.getSharedPreferences("calculator_prefs", Context.MODE_PRIVATE)
     private val gson = Gson()
 
     private val _historyUpdates = MutableSharedFlow<List<HistoryItem>>(replay = 1)
     val historyUpdates = _historyUpdates.asSharedFlow()
-//    private val database = FirebaseDatabase.getInstance().getReference("history")
     private val database = FirebaseDatabase
-        .getInstance("https://prmp-labs-default-rtdb.europe-west1.firebasedatabase.app/") // Ссылка из консоли
-        .getReference("history")
+        .getInstance("https://prmp-labs-default-rtdb.europe-west1.firebasedatabase.app/")
     fun getHistory(): List<HistoryItem> {
         val json = prefs.getString("history_list", null) ?: return emptyList()
         val type = object : TypeToken<List<HistoryItem>>() {}.type
@@ -33,13 +29,13 @@ class HistoryRepository(context: Context) {
 
     fun clearHistory() {
         prefs.edit().remove("history_list").apply()
-        _historyUpdates.tryEmit(emptyList()) // Уведомляем экран, что стало пусто
+        _historyUpdates.tryEmit(emptyList())
     }
 
     fun uploadToCloud(onComplete: (String) -> Unit) {
         val currentHistory = getHistory()
 
-        database.setValue(currentHistory)
+        database.getReference("history").setValue(currentHistory)
             .addOnSuccessListener {
                 onComplete( "Pushed successfully")
             }
@@ -48,7 +44,7 @@ class HistoryRepository(context: Context) {
             }
     }
     fun fetchFromCloud(onComplete: (String) -> Unit) {
-        database.get().addOnSuccessListener { snapshot ->
+        database.getReference("history").get().addOnSuccessListener { snapshot ->
             try {
                 val typeIndicator = object : GenericTypeIndicator<List<HistoryItem>>() {}
                 val cloudHistory = snapshot.getValue(typeIndicator) ?: emptyList()
@@ -62,5 +58,14 @@ class HistoryRepository(context: Context) {
         }.addOnFailureListener {
             onComplete( "Fail on fetch")
         }
+    }
+
+    fun getCloudTheme(onResult: (String) -> Unit) {
+        database.getReference("theme_color")
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val colorHex = snapshot.getValue(String::class.java) ?: "#6200EE"
+                onResult(colorHex)
+            }
     }
 }
