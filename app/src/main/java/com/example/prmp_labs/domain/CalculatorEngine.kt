@@ -84,15 +84,26 @@ class CalculatorEngine {
         return format(operand!!)
     }
 
-    fun equals(display: String): String {
-        if (pendingOp == null) return display
-        val result = apply(operand ?: BigDecimal.ZERO, parse(display), pendingOp!!)
+    fun equals(display: String): CalculationResult {
+        if (pendingOp == null) return CalculationResult(display)
+
+        val left = operand ?: BigDecimal.ZERO
+        val right = parse(display)
+        val op = pendingOp!!
+
+        val result = apply(left, right, op)
+
+        val historyItem = HistoryItem(
+            expression = "${format(left)} $op ${format(right)}",
+            result = format(result)
+        )
+
         operand = result
         pendingOp = null
         isNewInput = true
-        return format(result)
-    }
 
+        return CalculationResult(format(result), historyItem)
+    }
     fun clear() {
         operand = null
         pendingOp = null

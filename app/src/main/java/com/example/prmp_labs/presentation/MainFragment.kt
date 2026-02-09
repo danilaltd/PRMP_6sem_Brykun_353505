@@ -1,6 +1,5 @@
 package com.example.prmp_labs.presentation
 
-import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -8,7 +7,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.Build
 import android.os.Build.*
 import android.os.Bundle
 import android.os.VibrationEffect
@@ -18,22 +16,24 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import androidx.annotation.RequiresPermission
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
-import com.example.prmp_labs.databinding.FragmentFirstBinding
+import androidx.navigation.fragment.findNavController
+import com.example.prmp_labs.databinding.FragmentMainBinding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.prmp_labs.R
 
 /**
  * A simple [Fragment] subclass as the default destination in the navigation.
  */
-class FirstFragment : Fragment() {
+class MainFragment : Fragment() {
 
-    private var _binding: FragmentFirstBinding? = null
+    private var _binding: FragmentMainBinding? = null
 
     // This property is only valid between onCreateView and
     // onDestroyView.
+    val viewModel: CalculatorViewModel by viewModels()
     private val binding get() = _binding!!
     private lateinit var sensorManager: SensorManager
     private var accelerometer: Sensor? = null
@@ -44,14 +44,13 @@ class FirstFragment : Fragment() {
         savedInstanceState: Bundle?
     ): View {
 
-        _binding = FragmentFirstBinding.inflate(inflater, container, false)
+        _binding = FragmentMainBinding.inflate(inflater, container, false)
         return binding.root
 
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val viewModel: CalculatorViewModel by viewModels()
 
         sensorManager = requireContext().getSystemService(Context.SENSOR_SERVICE) as SensorManager
         accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -125,7 +124,6 @@ class FirstFragment : Fragment() {
     }
 
     private val sensorListener = object : SensorEventListener {
-        val viewModel: CalculatorViewModel by viewModels()
         override fun onSensorChanged(event: SensorEvent) {
             val x = event.values[0]
             val y = event.values[1]

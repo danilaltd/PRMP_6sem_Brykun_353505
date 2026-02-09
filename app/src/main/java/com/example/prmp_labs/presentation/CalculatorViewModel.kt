@@ -1,19 +1,16 @@
 package com.example.prmp_labs.presentation
 
-import androidx.lifecycle.ViewModel
+import HistoryRepository
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import com.example.prmp_labs.domain.CalculatorEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-data class CalculatorState(
-    val display: String = "0",
-    val error: String? = null
-)
-
-class CalculatorViewModel : ViewModel() {
-
+class CalculatorViewModel(application: Application) : AndroidViewModel(application) {
     private val engine = CalculatorEngine()
 
+    private val repository = HistoryRepository(application)
     private val _state = MutableStateFlow(CalculatorState())
     val state = _state.asStateFlow()
 
@@ -34,10 +31,28 @@ class CalculatorViewModel : ViewModel() {
 
     fun onOperator(op: String) =
         safeUpdate { engine.operator(it.display, op) }
+    fun onEquals() {
+        try {
+            val currentState = _state.value
+            val calculation = engine.equals(currentState.display)
 
-    fun onEquals() =
-        safeUpdate { engine.equals(it.display) }
+            calculation.historyItem?.let { newItem ->
+                val updatedHistory = listOf(newItem) + repository.getHistory()
 
+                repository.saveHistory(updatedHistory)
+
+                _state.value = currentState.copy(
+                    display = calculation.result,
+                    error = null
+                )
+            } ?: run {
+                _state.value = currentState.copy(display = calculation.result)
+            }
+        } catch (e: ArithmeticException) {
+            _state.value = _state.value.copy(display = "Error", error = e.message)
+            engine.clear()
+        }
+    }
     fun onClear() {
         engine.clear()
         _state.value = CalculatorState()
