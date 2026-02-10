@@ -1,8 +1,11 @@
 package com.example.prmp_labs.presentation
 
 import DBRepository
+import PassKeyManager
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import androidx.biometric.BiometricPrompt
+import androidx.biometric.BiometricPrompt.PromptInfo
 import android.os.Bundle
 import android.util.Log
 import android.util.TypedValue
@@ -11,8 +14,13 @@ import androidx.navigation.findNavController
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.navigateUp
 import androidx.navigation.ui.setupActionBarWithNavController
-import android.view.MenuItem
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -27,6 +35,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
 
     private val repository by lazy { DBRepository(application) }
+    private lateinit var passKeyManager: PassKeyManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -39,6 +48,13 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setSupportActionBar(binding.toolbar)
+
+        passKeyManager = PassKeyManager(this)
+        if (!passKeyManager.isPassKeySet()) {
+            showSetupDialog()
+        } else {
+            showAuthDialog()
+        }
 
         fun getActionBarHeight(): Int {
             val tv = TypedValue()
@@ -88,24 +104,84 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    }
+    fun showAuthDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_auth, null)
+        val dialog = AlertDialog.Builder(this)
+            .setView(dialogView)
+            .setCancelable(false)
+            .create()
 
+        val pinInput = dialogView.findViewById<EditText>(R.id.pinInput)
+        val btnConfirm = dialogView.findViewById<Button>(R.id.btnConfirm)
+        val btnReset = dialogView.findViewById<Button>(R.id.btnReset)
+        val btnBiometric = dialogView.findViewById<Button>(R.id.btnReset)
 
-//        binding.fab.setOnClickListener { view ->
-//            Snackbar.make(view, "Replace with your own action", Snackbar.LENGTH_LONG)
-//                .setAction("Action", null)
-//                .setAnchorView(R.id.fab).show()
-//        }
+        launchBiometric(onSuccess = { dialog.dismiss() })
+
+        btnConfirm.setOnClickListener {
+            if (passKeyManager.validatePassKey(pinInput.text.toString())) {
+                dialog.dismiss()
+            } else {
+                Toast.makeText(this, "Неверный код!", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnBiometric.setOnClickListener { launchBiometric(onSuccess = { dialog.dismiss() }) }
+        btnReset.setOnClickListener { launchBiometric(onSuccess = { showSetupDialog() }) }
+
+        dialog.show()
+        dialog.window?.let { window ->
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+        }
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            R.id.action_history -> {
-                val navController = findNavController(R.id.nav_host_fragment_content_main)
-                navController.navigate(R.id.action_MainFragment_to_HistoryFragment)
-                true
+    fun showSetupDialog() {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_auth, null)
+        val dialog = AlertDialog.Builder(this)
+            .setView(dialogView)
+            .setTitle("Первичная настройка")
+            .setCancelable(false)
+            .create()
+
+        val pinInput = dialogView.findViewById<EditText>(R.id.pinInput)
+        val btnConfirm = dialogView.findViewById<Button>(R.id.btnConfirm)
+        val btnBiometric = dialogView.findViewById<Button>(R.id.btnReset)
+        val authTitle = dialogView.findViewById<TextView>(R.id.authTitle)
+
+        authTitle.text = "Придумайте 4-значный код"
+        btnBiometric.visibility = android.view.View.GONE
+
+        btnConfirm.setOnClickListener {
+            val pin = pinInput.text.toString()
+            if (pin.length == 4) {
+                passKeyManager.savePassKey(pin)
+                dialog.dismiss()
+                Toast.makeText(this, "Пароль успешно установлен!", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Код должен состоять из 4 цифр", Toast.LENGTH_SHORT).show()
             }
-            else -> super.onOptionsItemSelected(item)
         }
+
+        dialog.show()
+    }
+
+    fun launchBiometric(onSuccess: () -> Unit) {
+        val executor = ContextCompat.getMainExecutor(this)
+        val biometricPrompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                super.onAuthenticationSucceeded(result)
+                onSuccess()
+            }
+        })
+
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Авторизация")
+            .setSubtitle("Используйте биометрический датчик")
+            .setNegativeButtonText("Отмена")
+            .build()
+
+        biometricPrompt.authenticate(promptInfo)
     }
 
     override fun onSupportNavigateUp(): Boolean {

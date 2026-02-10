@@ -70,6 +70,14 @@ class MainFragment : Fragment() {
                         findNavController().navigate(R.id.action_MainFragment_to_HistoryFragment)
                         true
                     }
+                    R.id.action_change_pass -> {
+                        (activity as? MainActivity)?.let { mainActivity ->
+                            mainActivity.launchBiometric(onSuccess = {
+                                mainActivity.showSetupDialog()
+                            })
+                        }
+                        true
+                    }
                     else -> false
                 }
             }
